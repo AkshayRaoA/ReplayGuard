@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_DB: shop
+      POSTGRES_PASSWORD: ${SHOP_DB_PASSWORD:?Set a local test password}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U shop -d shop"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  verify:
+    image: maven:3.9.11-eclipse-temurin-21
+    working_dir: /work
+    volumes:
+      - .:/work
+      - maven-cache:/root/.m2
+    environment:
+      SHOP_DB_URL: jdbc:postgresql://db:5432/shop
+      SHOP_DB_USER: shop
+      SHOP_DB_PASSWORD: ${SHOP_DB_PASSWORD:?Set a local test password}
+      RG_STAGE2_TEST_DB: "true"
+    command: ["mvn", "--batch-mode", "-pl", "shop-api", "-am", "clean", "verify"]
+
+volumes:
+  maven-cache:
+    external: true
+    name: replayguard-maven-cache
