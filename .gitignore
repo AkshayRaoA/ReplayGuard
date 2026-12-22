@@ -1,0 +1,15 @@
+target/
+.vscode/
+.idea/
+*.iml
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.jks
+*.log
+recordings/
+reports/
+benchmark-results/
