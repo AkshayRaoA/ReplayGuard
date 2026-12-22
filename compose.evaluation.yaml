@@ -1,0 +1,12 @@
+# Only the disposable evaluation stack exposes the two shop APIs to loopback.
+services:
+  baseline:
+    ports:
+      - target: 8080
+        host_ip: 127.0.0.1
+        protocol: tcp
+  candidate:
+    ports:
+      - target: 8080
+        host_ip: 127.0.0.1
+        protocol: tcp

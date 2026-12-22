@@ -7,6 +7,6 @@
 | 3. Recording | Fixed upstream proxy, sessions, PostgreSQL recordings, redaction, limits and integration tests | Java 21 build, forwarding, redaction, timeout and persistence tests passed; commit 9dc8d29 | Complete |
 | 4. Replay | Sealed captures, fixed replay targets, bounded waves, persisted outcomes, isolated real-shop tests | Real shop replay, database isolation and safe concurrent execution passed; commit b51aa9c | Complete |
 | 5. Comparison | Semantic JSON diffs, path rules, severity gate, latency statistics and JSON/Markdown reports | All 8 tests passed; semantic comparison and real-shop JSON/Markdown report verification; commit 851f0ab | Complete |
-| 6. Delivery | Compose runner, independent Git builds, fixture, CI tests/gate/artifacts and permission-scoped PR comments | Local Compose gate passed for clean and code-mutated versions | Run the GitHub Actions workflow after publishing |
-| 7. Evaluation | — | — | Test matrix, at least 20 independent mutations, clean controls and benchmarks |
+| 6. Delivery | Compose runner, independent Git builds, fixture, CI tests/gate/artifacts and permission-scoped PR comments | Local Compose gate passed clean and code-mutated versions; commit 250b10d | Hosted GitHub Actions verification pending publication |
+| 7. Evaluation | 24 controlled mutations, harmless controls, comparator baselines, measured proxy and replay benchmarks | Controlled mutation cases, clean controls and measured replay benchmarks passed; see docs/evaluation-results.md | Record Stage 7 Git commit |
 | 8. Handoff | — | — | Demo, measured results, limitations, resume bullets and interview notes |
