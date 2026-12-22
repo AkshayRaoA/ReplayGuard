@@ -1,0 +1,8 @@
+# Overlay for compose.stage10.yaml, used only with the disposable Stage 11 stack.
+services:
+  engine:
+    environment:
+      RG_API_KEY: ${RG_API_KEY:?Set a fresh disposable control key}
+      RG_READ_ONLY_ROUTES: /api/v1/catalog,/api/v1/catalog/BK001,/api/v1/catalog/BK404,/api/v1/availability/BK001,/api/v1/security-probe
+      RG_REPLAY_MAX_REQUESTS: ${STAGE11_MAX_REQUESTS:?Set the requested replay limit}
+      RG_MAX_REQUEST_BYTES: "65536"

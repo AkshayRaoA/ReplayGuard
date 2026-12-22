@@ -15,7 +15,17 @@ if VARIANT not in {"clean", "availability-regression"}:
 
 BOOK = {"id": "BK001", "title": "Practical Distributed Systems", "category": "engineering"}
 
+class LibraryServer(ThreadingHTTPServer):
+    # Accommodate bounded replay bursts without dropping new connections.
+    request_queue_size = 128
+
+
 class LibraryHandler(BaseHTTPRequestHandler):
+    # Reuse TCP connections for sequential requests on each client connection.
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
+    timeout = 30
+
     def respond(self, status, body):
         raw = json.dumps(body, separators=(",", ":")).encode("utf-8")
         self.send_response(status)
@@ -34,6 +44,9 @@ class LibraryHandler(BaseHTTPRequestHandler):
             self.respond(200, BOOK)
         elif path == "/api/v1/availability/BK001":
             self.respond(200, {"bookId": "BK001", "availableCopies": 0 if VARIANT == "availability-regression" else 4})
+        elif path == "/api/v1/security-probe":
+            # Return presence only; never echo the credential.
+            self.respond(200, {"controlKeyForwarded": self.headers.get("X-ReplayGuard-Key") is not None})
         else:
             self.respond(404, {"error": "BOOK_NOT_FOUND"})
 
@@ -42,4 +55,4 @@ class LibraryHandler(BaseHTTPRequestHandler):
         pass
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("0.0.0.0", 8080), LibraryHandler).serve_forever()
+    LibraryServer(("0.0.0.0", 8080), LibraryHandler).serve_forever()
