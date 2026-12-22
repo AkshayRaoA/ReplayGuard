@@ -39,6 +39,7 @@ public class ReplayService {
             .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
                 .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
     private final TrafficSanitizer sanitizer;
+    private final CapturePolicy capturePolicy;
     private final ReentrantLock runLock = new ReentrantLock();
 
     public ReplayService(RecordingStore recordings, ReplayStore replays,
@@ -47,7 +48,8 @@ public class ReplayService {
             @Value("${rg.baseline-bearer}") String baselineBearer, @Value("${rg.candidate-bearer}") String candidateBearer,
             @Value("${rg.connect-timeout-ms}") int connectMs, @Value("${rg.request-timeout-ms}") int timeoutMs,
             @Value("${rg.max-response-bytes}") int responseLimit, @Value("${rg.max-request-bytes}") int maxRequestBytes,
-            @Value("${rg.replay-max-requests}") int maxRequests, @Value("${rg.sensitive-fields}") String fields) {
+            @Value("${rg.replay-max-requests}") int maxRequests, @Value("${rg.sensitive-fields}") String fields,
+            @Value("${rg.read-only-routes:}") String readOnlyRoutes) {
         if (sameOrigin(baselineOrigin, candidateOrigin) || !validId(baselineId) || !validId(candidateId)
                 || maxRequests < 1 || maxRequests > 100000 || maxRequestBytes < 1 || maxRequestBytes > 10485760
                 || responseLimit < 1 || responseLimit > 10485760 || connectMs < 1 || timeoutMs < 1) {
@@ -60,8 +62,9 @@ public class ReplayService {
         this.maxRequests = maxRequests;
         this.maxRequestBytes = maxRequestBytes;
         this.sanitizer = new TrafficSanitizer(json, fields);
-        baseline = new UpstreamClient(baselineOrigin, connectMs, timeoutMs, responseLimit, baselineBearer);
-        candidate = new UpstreamClient(candidateOrigin, connectMs, timeoutMs, responseLimit, candidateBearer);
+        capturePolicy = new CapturePolicy(readOnlyRoutes);
+        baseline = new UpstreamClient(baselineOrigin, connectMs, timeoutMs, responseLimit, baselineBearer, capturePolicy);
+        candidate = new UpstreamClient(candidateOrigin, connectMs, timeoutMs, responseLimit, candidateBearer, capturePolicy);
     }
 
     private static boolean validId(String id) {
@@ -132,7 +135,7 @@ public class ReplayService {
     }
 
     private ReplayStore.Pair compareInputs(RecordingStore.Recording recording) {
-        if (!recording.replayable() || !CapturePolicy.safeToReplay(recording.method(), recording.path())) {
+        if (!recording.replayable() || !capturePolicy.safeToReplay(recording.method(), recording.path())) {
             return skip(recording, "UNSAFE_OR_REDACTED_CAPTURE");
         }
         byte[] body = recording.requestBody() == null ? new byte[0]

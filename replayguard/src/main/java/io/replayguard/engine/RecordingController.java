@@ -23,11 +23,13 @@ public class RecordingController {
     private final TrafficSanitizer sanitizer;
     private final UpstreamClient upstream;
     private final int maxRequestBytes;
+    private final CapturePolicy capturePolicy;
 
     public RecordingController(RecordingStore store, @Value("${rg.upstream}") String origin,
             @Value("${rg.connect-timeout-ms}") int connectMs, @Value("${rg.request-timeout-ms}") int timeoutMs,
             @Value("${rg.max-request-bytes}") int maxRequestBytes, @Value("${rg.max-response-bytes}") int responseLimit,
-            @Value("${rg.sensitive-fields}") String fields, @Value("${rg.upstream-bearer}") String bearer) {
+            @Value("${rg.sensitive-fields}") String fields, @Value("${rg.upstream-bearer}") String bearer,
+            @Value("${rg.read-only-routes:}") String readOnlyRoutes) {
         if (maxRequestBytes < 1 || maxRequestBytes > 10485760 || responseLimit < 1 || responseLimit > 10485760
                 || connectMs < 1 || timeoutMs < 1) {
             throw new IllegalArgumentException("Invalid proxy limits");
@@ -38,7 +40,8 @@ public class RecordingController {
                 .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
                 .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
                 .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build(), fields);
-        upstream = new UpstreamClient(origin, connectMs, timeoutMs, responseLimit, bearer);
+        capturePolicy = new CapturePolicy(readOnlyRoutes);
+        upstream = new UpstreamClient(origin, connectMs, timeoutMs, responseLimit, bearer, capturePolicy);
     }
 
     @PreDestroy
@@ -72,7 +75,7 @@ public class RecordingController {
                                             HttpServletRequest request) throws IOException {
         String path = request.getRequestURI().substring("/proxy".length());
         String method = request.getMethod();
-        if (!CapturePolicy.allowed(method, path)) {
+        if (!capturePolicy.allowed(method, path)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Route is not in the capture allowlist");
         }
         store.requireSession(session);
@@ -122,7 +125,7 @@ public class RecordingController {
                 }
             }
             boolean replayable = failure == null && !input.redacted() && !query.redacted()
-                    && CapturePolicy.safeToReplay(method, path);
+                    && capturePolicy.safeToReplay(method, path);
             store.complete(new RecordingStore.Recording(id, session, sequence, method, path, query.json(),
                     sanitizer.headers(request.getContentType(), request.getHeader("Accept")), input.json(),
                     result.status(), sanitizer.headers(result.contentType(), null), responseBody,

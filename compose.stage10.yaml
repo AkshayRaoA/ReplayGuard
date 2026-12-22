@@ -1,0 +1,71 @@
+x-library: &library
+  image: python:3.12-slim
+  command: ["python", "-B", "/app/server.py"]
+  read_only: true
+  user: "65534:65534"
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  volumes:
+    - ./integrations/library-api:/app:ro
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2).close()"]
+    interval: 2s
+    timeout: 3s
+    retries: 30
+services:
+  baseline:
+    <<: *library
+    environment:
+      LIBRARY_VARIANT: clean
+  candidate:
+    <<: *library
+    environment:
+      LIBRARY_VARIANT: ${LIBRARY_CANDIDATE_VARIANT:?Choose a controlled variant}
+  rg-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: replayguard
+      POSTGRES_DB: replayguard
+      POSTGRES_PASSWORD: ${RG_DB_PASSWORD:?Provide a disposable test password}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U replayguard -d replayguard"]
+      interval: 2s
+      timeout: 3s
+      retries: 40
+  engine:
+    image: maven:3.9.11-eclipse-temurin-21
+    command: ["java", "-Xmx384m", "-jar", "/app/app.jar"]
+    environment:
+      RG_BIND_ADDRESS: 0.0.0.0
+      RG_DB_URL: jdbc:postgresql://rg-db:5432/replayguard
+      RG_DB_USER: replayguard
+      RG_DB_PASSWORD: ${RG_DB_PASSWORD:?Provide a disposable test password}
+      RG_UPSTREAM: http://baseline:8080
+      RG_BASELINE: http://baseline:8080
+      RG_CANDIDATE: http://candidate:8080
+      RG_BASELINE_ID: library-clean
+      RG_CANDIDATE_ID: library-${LIBRARY_CANDIDATE_VARIANT}
+      RG_READ_ONLY_ROUTES: /api/v1/catalog,/api/v1/catalog/BK001,/api/v1/catalog/BK404,/api/v1/availability/BK001
+    volumes:
+      - type: bind
+        source: ${RG_ENGINE_JAR:?Provide the built engine jar}
+        target: /app/app.jar
+        read_only: true
+    ports:
+      - target: 8080
+        host_ip: 127.0.0.1
+        protocol: tcp
+    depends_on:
+      baseline:
+        condition: service_healthy
+      candidate:
+        condition: service_healthy
+      rg-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 3s
+      timeout: 3s
+      retries: 50

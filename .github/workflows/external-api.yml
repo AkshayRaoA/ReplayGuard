@@ -1,0 +1,41 @@
+name: ReplayGuard external API integration
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'replayguard/**'
+      - 'integrations/library-api/**'
+      - 'scripts/verify_stage10.py'
+      - 'scripts/run_regression.py'
+      - 'compose.stage10.yaml'
+      - '.github/workflows/external-api.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'replayguard/**'
+      - 'integrations/library-api/**'
+      - 'scripts/verify_stage10.py'
+      - 'scripts/run_regression.py'
+      - 'compose.stage10.yaml'
+      - '.github/workflows/external-api.yml'
+permissions:
+  contents: read
+jobs:
+  independent-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Verify clean and deliberately changed Python API
+        run: python3 scripts/verify_stage10.py --output reports/stage10-ci
+      - name: Upload independent API reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: replayguard-independent-api-reports
+          path: reports/stage10-ci/
+          if-no-files-found: warn
+          retention-days: 14

@@ -24,8 +24,9 @@ final class UpstreamClient implements AutoCloseable {
     private final int limit;
     private final Duration timeout;
     private final String bearer;
+    private final CapturePolicy capturePolicy;
 
-    UpstreamClient(String upstream, int connectMs, int timeoutMs, int limit, String bearer) {
+    UpstreamClient(String upstream, int connectMs, int timeoutMs, int limit, String bearer, CapturePolicy capturePolicy) {
         origin = URI.create(upstream);
         if (!List.of("http", "https").contains(origin.getScheme()) || origin.getHost() == null
                 || origin.getRawUserInfo() != null || origin.getRawQuery() != null
@@ -37,13 +38,14 @@ final class UpstreamClient implements AutoCloseable {
         this.timeout = Duration.ofMillis(timeoutMs);
         this.limit = limit;
         this.bearer = bearer;
+        this.capturePolicy = java.util.Objects.requireNonNull(capturePolicy);
         if (!bearer.isEmpty() && !bearer.matches("[A-Za-z0-9._~+/-]+=*")) {
             throw new IllegalArgumentException("Invalid upstream test credential");
         }
     }
 
     Result send(String method, String path, String rawQuery, byte[] requestBody, boolean json) {
-        if (!CapturePolicy.allowed(method, path)) throw new IllegalArgumentException("Disallowed route");
+        if (!capturePolicy.allowed(method, path)) throw new IllegalArgumentException("Disallowed route");
         URI uri = URI.create(origin.getScheme() + "://" + origin.getRawAuthority() + path
                 + (rawQuery == null ? "" : "?" + rawQuery));
         if (uri.getFragment() != null || !origin.getRawAuthority().equals(uri.getRawAuthority())
