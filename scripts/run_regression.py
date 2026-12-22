@@ -52,12 +52,44 @@ def build(source: Path, modules: str) -> None:
     source = source.resolve()
     if "," in str(source):
         raise ValueError("Docker bind source path cannot contain commas")
-    command(["docker", "volume", "create", "replayguard-maven-cache"], capture=True)
-    command(["docker", "run", "--rm", "--mount", f"type=bind,source={source},target=/work",
-             "--mount", "type=volume,source=replayguard-maven-cache,target=/root/.m2",
-             "--workdir", "/work", MAVEN_IMAGE, "mvn", "--batch-mode", "-pl", modules,
-             "-am", "-DskipTests", "clean", "package"])
 
+    args = ["docker", "run", "--rm", "--mount",
+            f"type=bind,source={source},target=/work"]
+
+    maven = ["mvn", "--batch-mode"]
+
+    if sys.platform.startswith("linux"):
+        # Match host ownership for safe temporary-directory cleanup.
+        cache = Path.home() / ".cache" / "replayguard" / "maven"
+        cache.mkdir(parents=True, exist_ok=True)
+
+        if "," in str(cache):
+            raise ValueError("Docker bind cache path cannot contain commas")
+
+        args += [
+            "--user", f"{os.getuid()}:{os.getgid()}",
+            "--env", "HOME=/tmp",
+            "--env", "MAVEN_CONFIG=/maven-cache",
+            "--env", "MAVEN_OPTS=-Duser.home=/tmp",
+            "--mount", f"type=bind,source={cache},target=/maven-cache"
+        ]
+
+        maven += ["-Dmaven.repo.local=/maven-cache/repository"]
+
+    else:
+        command(["docker", "volume", "create",
+                 "replayguard-maven-cache"], capture=True)
+
+        args += [
+            "--mount",
+            "type=volume,source=replayguard-maven-cache,target=/root/.m2"
+        ]
+
+    command(
+        args + ["--workdir", "/work", MAVEN_IMAGE]
+        + maven
+        + ["-pl", modules, "-am", "-DskipTests", "clean", "package"]
+    )
 
 def identical_seed(baseline: Path, candidate: Path) -> None:
     if (baseline / SEED).read_text(encoding="utf-8") != (candidate / SEED).read_text(encoding="utf-8"):
