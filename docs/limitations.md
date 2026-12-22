@@ -1,19 +1,21 @@
 # Known limitations and future work
 
-ReplayGuard is a portfolio-grade tool for authorized synthetic regression environments. Its measured results apply to the explicitly evaluated cases and workload.
+ReplayGuard is designed for authorized synthetic regression environments. Its measured results apply to the evaluated cases and workloads.
 
 | Current limitation | Possible future improvement |
 | --- | --- |
-| The proxy is restricted to shop routes and supports JSON responses. | Configurable reviewed route contracts, additional content types and generic application fixtures. |
-| Automatic replay permits read-only GETs and the allowlisted side-effect-free pricing POST. | Transaction-isolated write replay with idempotency keys, dependency-aware ordering and database snapshots. |
-| Field-name and query-based redaction cannot identify secrets in arbitrary unknown free-text values. | Schema-based allowlists, configurable secret scanning, encryption at rest, retention and authenticated multi-user access. Synthetic data is required. |
-| Runs and sessions persist, but a process crash may leave an incomplete capture or RUNNING replay. | Recovery states, durable execution leases and automatic resumable run management. |
-| One engine process permits one active replay; parallelism is bounded to 16. | Distributed work distribution if justified by a measured larger workload. |
-| Large unordered arrays and excessive comparison work fail explicitly; report detail previews and counts are bounded. | More specialized exact/multiset matching and streaming report export for large responses. |
-| Timing measurements can be affected by startup, local networking and contention. | Repeated independent warmed trials, randomized target order and confidence intervals. |
-| Evaluation uses 24 controlled mutations and six clean controls (five functional, one timing) from one synthetic domain. | More workloads, independent applications and additional externally sourced mutation scenarios. |
-| Benchmarks reach 1,000 requests on the measured laptop. | Repeat with 10,000 using the parameterized benchmark when resources and time permit. |
-| GitHub workflow definitions and local gates are implemented; hosted Actions and PR commenting remain unverified until the repository is published. | Verify the hosted jobs, test a deliberately failing PR, and configure required checks. |
-| No UI dashboard is included. | A separate optional view driven by existing report APIs. |
+| The proxy supports JSON HTTP APIs through fixed upstream origins. The bundled shop policy and configurable exact GET routes are supported; arbitrary API discovery and non-JSON protocols are not. | Reviewed route contracts, additional content types and broader application fixtures. |
+| Automatic replay permits approved read-only GETs and the bundled shop's allowlisted side-effect-free pricing POST. | Transaction-isolated write replay with idempotency keys, dependency-aware ordering and database snapshots. |
+| Field-name and query redaction cannot identify secrets in arbitrary free text or private identifiers in paths. Synthetic data is required. | Schema-based allowlists, configurable secret scanning, encryption at rest and retention controls. |
+| Optional single-operator control-plane key authentication is implemented and tested. It does not provide TLS, multi-user authorization, rate limiting or a production security audit. | TLS termination, scoped identity and authorization, rate limits and independent security review. |
+| Runs and sessions persist, but a process crash may leave an incomplete capture or RUNNING replay. | Recovery states, durable execution leases and resumable run management. |
+| One engine process permits one active replay; parallelism is bounded to 16 workers. | Distributed work distribution if justified by a larger measured workload. |
+| Large unordered arrays and excessive comparison work fail explicitly; report previews and counts are bounded. | Specialized matching and streaming export for larger responses. |
+| Timing measurements are affected by JVM startup, networking and contention. | Repeated warmed trials, randomized target order and uncertainty estimates. |
+| Functional evaluation uses 23 deliberately planted shop regressions and five clean/ignored controls; a separate timing mutation and timing control were evaluated. A standalone synthetic Python API was also tested. | Independently authored or held-out mutation suites and more diverse API workloads to assess generalization. |
+| The repeated load benchmark used 1,000 pairs per trial across eight trials on one laptop. | Larger workloads, longer runs, multiple machines and resource profiling. |
+| Hosted GitHub Actions, a deliberately failing pull request and automated same-repository PR summaries have been demonstrated. This does not guarantee enforcement on every repository or fork. | Configure required branch checks where available and validate workflows in additional repositories. |
+| The interactive dashboard imports JSON reports and renders findings locally in browser memory. It does not initiate live capture or replay, persist a report catalog or authenticate report provenance. | Authenticated run management and a live report catalog if needed. |
+| GitHub Pages deployment succeeded. The public portfolio serves static illustrative examples; it does not host a live JVM, PostgreSQL database or recording API. | Private, authenticated deployment for real test environments if required. |
 
-The test-mode mutation controls are copied only into a disposable candidate build during evaluation. Never expose that build or recording API to public traffic. The standard runner uses local loopback exposure and random synthetic database credentials.
+The test-mode mutation controls are copied only into a disposable candidate build. Never expose that build or the recording API to public traffic. The standard runner uses loopback exposure and random synthetic database credentials. See [evaluation](evaluation.md), [security and benchmark evidence](stage11-results.md), [dashboard](dashboard.md) and [the demonstrated PR](https://github.com/AkshayRaoA/ReplayGuard/pull/1).

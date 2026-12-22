@@ -7,7 +7,7 @@ Start Docker Desktop, open the ReplayGuard repository in VS Code, and open Power
 1. Run `python .\scripts\verify_stage6.py` from the repository root.
 2. The first gate builds two equivalent shop versions and passes. The second builds a temporary 1% discount mutation and fails for the expected pricing difference.
 3. Open the printed report path under `reports/stage6-.../regression/regression.md`. The JSON version is beside it.
-4. Explain why HTTP status-only comparison misses this case. The endpoint still returns 200, but /total changes from 900 to 990.
+4. Inspect the pricing finding: the endpoint still returns 200, but /total changes from 900 to 990.
 5. Open `docs/evaluation-results.md` for the measured functional evaluation and throughput.
 
 The controlled regression exists only in the temporary source used by the smoke test. The correct local source and Git main branch remain suitable for an ordinary clean gate.
@@ -39,9 +39,11 @@ git push -u origin main
 
 If origin is already configured for this project, use `git push -u origin main`. Do not overwrite an unrelated origin.
 
-On GitHub, inspect the **Actions** tab for the ReplayGuard CI run. Both the Java unit and integration tests check and the API regression gate check should pass for the main clean control. Download the replayguard-report artifact and inspect regression.json and regression.md. Hosted execution is an outstanding verification step until the run actually completes.
+On GitHub, inspect the **Actions** tab for the ReplayGuard CI run. Both the Java unit and integration tests check and the API regression gate check should pass for the main clean control. Download the replayguard-report artifact and inspect regression.json and regression.md. The hosted clean workflow passed on main. See the [repository Actions history](https://github.com/AkshayRaoA/ReplayGuard/actions).
 
-## Verify the pull request gate
+## Reproduce the pull request gate
+
+The existing [demonstration pull request #1](https://github.com/AkshayRaoA/ReplayGuard/pull/1) failed the API gate with one blocking request and received an automated summary. The steps below describe how to reproduce that demonstration in a fresh repository; do not recreate the existing branch or PR.
 
 After the clean main workflow succeeds, create a dedicated demonstration branch from main. The following example intentionally modifies only the pricing formula on that branch:
 
