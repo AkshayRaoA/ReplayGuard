@@ -1,0 +1,141 @@
+name: ReplayGuard CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: replayguard-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Java unit and integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout proposed revision
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify shop with PostgreSQL
+        shell: pwsh
+        run: ./scripts/verify-stage2.ps1
+      - name: Verify recording, replay and comparison
+        shell: pwsh
+        run: ./scripts/verify-stage5.ps1
+
+  regression:
+    name: API regression gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout proposed revision and history
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build base and candidate, capture and replay
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python3 scripts/run_regression.py --baseline-ref "$BASE_SHA" --candidate-id "$HEAD_SHA" --output reports/ci
+      - name: Upload report files even when the gate fails
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: replayguard-report
+          path: reports/ci/
+          if-no-files-found: warn
+          retention-days: 14
+
+  comment:
+    name: Update same-repository PR summary
+    needs: [tests, regression]
+    if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      # No checkout or execution of candidate code in this write-enabled job.
+      - name: Download report data
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: replayguard-report
+          path: report-data
+        continue-on-error: true
+      - name: Create or update one PR comment
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          TEST_RESULT: ${{ needs.tests.result }}
+          GATE_RESULT: ${{ needs.regression.result }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, urllib.request
+          from pathlib import Path
+
+          marker = "<!-- replayguard-ci-summary -->"
+          repo = os.environ["GITHUB_REPOSITORY"]
+          number = int(os.environ["PR_NUMBER"])
+          run = int(os.environ["GITHUB_RUN_ID"])
+          states = {"success", "failure", "cancelled", "skipped"}
+          test = os.environ["TEST_RESULT"]
+          gate = os.environ["GATE_RESULT"]
+          test = test if test in states else "unknown"
+          gate = gate if gate in states else "unknown"
+          body = [marker, "## ReplayGuard API regression gate",
+                  f"- Java tests: **{test}**", f"- Regression job: **{gate}**"]
+          path = Path("report-data/execution.json")
+          if path.is_file() and path.stat().st_size <= 65536:
+              try:
+                  report = json.loads(path.read_text(encoding="utf-8"))
+                  labels = {"fixtureRequests": "Captured", "successful": "Successful replay pairs",
+                            "failed": "Failed replay pairs", "skipped": "Skipped",
+                            "regressedRequests": "Affected requests", "blockingRequests": "Blocking requests"}
+                  for key, label in labels.items():
+                      value = report.get(key)
+                      if type(value) is int and 0 <= value <= 100000:
+                          body.append(f"- {label}: {value}")
+              except (OSError, ValueError, AttributeError):
+                  pass
+          # Link only to the trusted workflow run; do not insert artifact-supplied Markdown.
+          body.append(f"\n[Open workflow run and report artifacts](https://github.com/{repo}/actions/runs/{run})")
+          text = "\n".join(body)
+          base = f"https://api.github.com/repos/{repo}"
+          headers = {"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                     "Accept": "application/vnd.github+json", "Content-Type": "application/json",
+                     "X-GitHub-Api-Version": "2022-11-28"}
+          def api(method, path, payload=None):
+              data = json.dumps(payload).encode() if payload is not None else None
+              req = urllib.request.Request(base + path, data=data, headers=headers, method=method)
+              with urllib.request.urlopen(req, timeout=30) as response:
+                  return json.load(response)
+          existing = None
+          page = 1
+          while True:
+              comments = api("GET", f"/issues/{number}/comments?per_page=100&page={page}")
+              for comment in comments:
+                  if comment.get("user", {}).get("login") == "github-actions[bot]" and comment.get("body", "").startswith(marker):
+                      existing = int(comment["id"])
+                      break
+              if existing or len(comments) < 100:
+                  break
+              page += 1
+          if existing:
+              api("PATCH", f"/issues/comments/{existing}", {"body": text})
+          else:
+              api("POST", f"/issues/{number}/comments", {"body": text})
+          PY

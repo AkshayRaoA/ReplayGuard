@@ -1,0 +1,16 @@
+[
+  {"method":"GET","path":"/products","expectedStatus":200},
+  {"method":"GET","path":"/products/BOOK","expectedStatus":200},
+  {"method":"GET","path":"/products/LAMP","expectedStatus":200},
+  {"method":"GET","path":"/products/PEN","expectedStatus":200},
+  {"method":"GET","path":"/carts/1","expectedStatus":200},
+  {"method":"POST","path":"/cart/price","body":{"cartId":1,"coupon":"SAVE10"},"expectedStatus":200},
+  {"method":"POST","path":"/cart/price","body":{"cartId":1},"expectedStatus":200},
+  {"method":"POST","path":"/cart/price","body":{"cartId":1,"coupon":"RETIRED"},"expectedStatus":422},
+  {"method":"POST","path":"/cart/price","body":{"cartId":1,"coupon":"UNKNOWN"},"expectedStatus":422},
+  {"method":"POST","path":"/cart/price","body":{"cartId":999,"coupon":"SAVE10"},"expectedStatus":404},
+  {"method":"POST","path":"/cart/price","body":{},"expectedStatus":400},
+  {"method":"GET","path":"/products/MISSING","expectedStatus":404},
+  {"method":"GET","path":"/carts/999","expectedStatus":404},
+  {"method":"GET","path":"/orders/999","expectedStatus":404}
+]

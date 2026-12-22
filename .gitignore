@@ -13,3 +13,5 @@ target/
 recordings/
 reports/
 benchmark-results/
+__pycache__/
+*.pyc

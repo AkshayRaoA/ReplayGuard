@@ -1,0 +1,9 @@
+{
+  "ignorePaths": [],
+  "unorderedArrayPaths": [],
+  "numericTolerances": {},
+  "latencyMinIncreaseMs": 100,
+  "latencyRatio": 2,
+  "failAt": "HIGH",
+  "maxBlockingRequests": 0
+}

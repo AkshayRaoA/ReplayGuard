@@ -2,19 +2,19 @@
 
 Automated API regression detection and traffic replay for controlled test environments.
 
-## Stage 1
+## Local development
 
-The repository builds two executable Java 21 archives. The shop is the test subject. ReplayGuard will own capture, replay, comparison and reporting. Each module has a JUnit 5 test that boots its real HTTP server on a loopback port chosen by the operating system and expects a 404 for an unmapped route. The tests use the JDK HTTP client and JUnit directly.
+ReplayGuard has two Java 21/Spring Boot Maven modules: a deterministic e-commerce API and the traffic capture, replay and reporting engine.
 
-## Build on Windows
-
-Start Docker Desktop in Linux container mode. From the repository root, run:
+From the repository root, start Docker Desktop with Linux containers, and run the automated regression gate:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-stage1.ps1
+python .\scripts\run_regression.py --baseline-ref HEAD --output "reports/local-$([Guid]::NewGuid().ToString('N'))"
 ```
 
-The process-scoped execution policy applies to this invocation. The script uses Maven on PATH when available. Add `-UseDockerMaven` to use Maven 3.9.11 and Temurin 21 from the container image. The first build needs network access to download dependencies. A passing build prints `STAGE1_BUILD=PASS` and records verification in `docs/development-tracker.md`.
+The runner builds the baseline from Git, builds the current candidate source, starts isolated databases and applications, captures the synthetic fixture, replays it and generates JSON and Markdown reports. See [CI and local execution](docs/ci.md) for configuration, exit codes and the GitHub workflow.
+
+Additional API details are available in [shop API](docs/shop-api.md), [recording API](docs/recording-api.md), [replay API](docs/replay-api.md) and [comparison API](docs/comparison-api.md).
 
 ## Target architecture
 
@@ -24,7 +24,7 @@ The process-scoped execution policy applies to this invocation. The script uses 
 | replayguard | Capture a sanitized request, persist its session and sequence number, send the same replayable input to each version, compare the response pair and render JSON and Markdown. |
 | PostgreSQL | Use separate database containers and volumes for baseline, candidate and ReplayGuard. Both shop databases start from the identical versioned fixture. ReplayGuard alone owns recordings. |
 
-The reference case is a tax-exempt item costing INR 1,000, with a 10% coupon. The expected total is INR 900. A change to INR 990 should produce a field-level pricing regression. This case is planned for the shop and regression suite.
+The reference case is a tax-exempt item costing INR 1,000, with a 10% coupon. The expected total is INR 900. The Stage 6 local smoke test independently compiles a temporary code mutation that applies 1% instead of 10%, and requires the regression gate to report INR 990.
 
 ## Final repository layout
 
@@ -40,4 +40,4 @@ The reference case is a tax-exempt item costing INR 1,000, with a 10% coupon. Th
 | scripts/ | Setup, demonstration and benchmark entry points |
 | docs/ | Tracker, architecture, API, demonstration, measurements and interview notes |
 
-Only Stage 1 files are included in this revision. The tracker records the remaining work.
+The [development tracker](docs/development-tracker.md) records implementation and verification status. The evaluation suite and final measurements follow in Stage 7.
