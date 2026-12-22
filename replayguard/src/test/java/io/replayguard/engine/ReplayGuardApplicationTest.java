@@ -16,7 +16,7 @@ class ReplayGuardApplicationTest {
     @Test
     void servesHttpOnAnEphemeralLoopbackPort() throws Exception {
         try (var context = SpringApplication.run(ReplayGuardApplication.class,
-                "--server.address=127.0.0.1", "--server.port=0");
+                "--spring.flyway.enabled=false", "--server.address=127.0.0.1", "--server.port=0");
              var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
             Environment environment = context.getEnvironment();
             int port = environment.getRequiredProperty("local.server.port", Integer.class);

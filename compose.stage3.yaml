@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: replayguard
+      POSTGRES_DB: replayguard
+      POSTGRES_PASSWORD: ${RG_DB_PASSWORD:?Set a local test password}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U replayguard -d replayguard"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  verify:
+    image: maven:3.9.11-eclipse-temurin-21
+    working_dir: /work
+    volumes:
+      - .:/work
+      - maven-cache:/root/.m2
+    environment:
+      RG_DB_URL: jdbc:postgresql://db:5432/replayguard
+      RG_DB_USER: replayguard
+      RG_DB_PASSWORD: ${RG_DB_PASSWORD:?Set a local test password}
+      RG_STAGE3_TEST_DB: "true"
+    command: ["mvn", "--batch-mode", "-pl", "replayguard", "-am", "clean", "verify"]
+
+volumes:
+  maven-cache:
+    external: true
+    name: replayguard-maven-cache
