@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="ReplayGuard is an automated API regression detection and traffic replay engineering project. Explore a sample report and verified benchmark results.">
+<title>ReplayGuard — API regression detection</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="./" aria-label="ReplayGuard home"><span class="mark">RG</span>ReplayGuard</a>
+  <nav aria-label="Main navigation"><a href="#architecture">Architecture</a><a href="#evaluation">Evaluation</a><a class="github" href="https://github.com/AkshayRaoA/ReplayGuard">GitHub ↗</a></nav>
+</header>
+<main>
+<section class="hero">
+  <div class="intro"><p class="eyebrow"><span class="dot"></span> API RELIABILITY &amp; CONTINUOUS INTEGRATION</p>
+    <h1>Catch API regressions <em>before code ships.</em></h1>
+    <p class="lead">Record requests once. Replay them against baseline and candidate builds. Find meaningful response changes and enforce a configurable CI quality gate.</p>
+    <div class="actions"><a class="primary" href="explorer/index.html?demo=regression">Explore regression demo →</a><a class="secondary" href="https://github.com/AkshayRaoA/ReplayGuard">View source</a></div>
+    <p class="subtle">Illustrative interactive demo · no account or backend needed</p>
+  </div>
+  <div class="preview">
+    <div class="preview-head"><span>REGRESSION REPORT / ILLUSTRATIVE</span><div class="dots"><i></i><i></i><i></i></div></div>
+    <div class="preview-body">
+      <div class="status"><span class="status-dot"></span> GATE FAILED</div>
+      <h2>Coupon pricing changed</h2><p class="muted">A successful HTTP response can still be wrong.</p>
+      <div class="route"><span class="method">POST</span><code>/cart/price</code><span class="http">HTTP 200 → 200</span></div>
+      <div class="difference"><span class="high">HIGH</span><code>/total</code><span>VALUE_CHANGED</span></div>
+      <div class="value-grid"><div class="value"><span>BASELINE</span><strong>900</strong><small>Expected total</small></div><div class="value changed"><span>CANDIDATE</span><strong>990</strong><small>Changed total</small></div></div>
+      <div class="preview-foot"><span>1 blocking difference</span><a href="explorer/index.html?demo=regression">Inspect finding →</a></div>
+    </div>
+  </div>
+</section>
+<section class="metric-strip" aria-label="Verified evaluation highlights">
+  <div><strong>23/23</strong><span>Functional regressions detected</span><small>Controlled mutation suite</small></div>
+  <div><strong>100%</strong><span>Functional precision &amp; recall</span><small>23 regressions and 5 clean controls</small></div>
+  <div><strong>8,000</strong><span>Successful replay pairs</span><small>Eight local load trials</small></div>
+  <div><strong>302.94/s</strong><span>Median replay throughput</span><small>16 workers · two trials</small></div>
+</section>
+<section id="architecture" class="section">
+  <div class="section-title"><p class="eyebrow">SYSTEM DESIGN</p><h2>From captured request to PR gate.</h2><p>ReplayGuard separates collection, execution, comparison and reporting.</p></div>
+  <ol class="pipeline">
+    <li><div class="step-icon">⇥</div><strong>Record</strong><p>Fixed-upstream HTTP proxy with sensitive-field masking and sealed sessions.</p></li>
+    <li><div class="step-icon">⇄</div><strong>Replay</strong><p>Bounded parallel replays against isolated baseline and candidate targets.</p></li>
+    <li><div class="step-icon">≠</div><strong>Compare</strong><p>Semantic JSON differences, HTTP status, tolerances and latency thresholds.</p></li>
+    <li><div class="step-icon">✓</div><strong>Gate</strong><p>JSON and Markdown reports, CI failure decisions and automated PR summaries.</p></li>
+  </ol>
+  <div class="tags"><span>Java 21</span><span>Spring Boot</span><span>PostgreSQL</span><span>Python</span><span>Docker Compose</span><span>GitHub Actions</span></div>
+</section>
+<section id="evaluation" class="section evaluation">
+  <div class="section-title"><p class="eyebrow">MEASURED RESULTS</p><h2>Concurrency with correctness.</h2><p>Stage 11 controlled local workload: 1,000 pairs per trial, two trials per worker count.</p></div>
+  <div class="eval-grid">
+    <div class="chart panel"><h3>Median wall-clock replay pairs/s</h3><p class="muted">One pair = two upstream HTTP exchanges.</p>
+      <div class="bar-row"><span>1 worker</span><div class="track"><i style="width:42.71%"></i></div><strong>129.38</strong></div>
+      <div class="bar-row"><span>4 workers</span><div class="track"><i style="width:81.58%"></i></div><strong>247.14</strong></div>
+      <div class="bar-row"><span>8 workers</span><div class="track"><i style="width:98.10%"></i></div><strong>297.19</strong></div>
+      <div class="bar-row"><span>16 workers</span><div class="track"><i style="width:100%"></i></div><strong>302.94</strong></div>
+      <div class="chart-note"><strong>2.34×</strong><span>Median throughput at 16 vs 1 worker</span></div>
+    </div>
+    <div class="panel evidence"><h3>Verified behavior</h3><ul><li>8/8 measured load trials passed</li><li>0 failed or skipped pairs in the benchmark</li><li>7 targeted security check groups passed</li><li>Independent Python API regression detected</li><li>Hosted PR gate and bot report demonstrated</li></ul><p class="muted">Synthetic workloads on one Windows laptop. These results do not establish production capacity, universal detection accuracy or a complete security audit.</p><a href="https://github.com/AkshayRaoA/ReplayGuard/blob/main/docs/stage11-results.md">Benchmark methodology and evidence ↗</a></div>
+  </div>
+</section>
+<section class="section try"><div><p class="eyebrow">TRY IT YOURSELF</p><h2>Explore a passing and a failing gate.</h2><p>The browser viewer reads JSON reports in memory. It does not upload your files or connect to a deployed ReplayGuard engine.</p></div><div class="actions"><a class="primary" href="explorer/index.html?demo=regression">Regression example</a><a class="secondary" href="explorer/index.html?demo=clean">Clean example</a><a class="text-link" href="explorer/index.html">Import your own report →</a></div></section>
+</main>
+<footer><span>ReplayGuard · Engineering portfolio by AkshayRaoA</span><a href="https://github.com/AkshayRaoA/ReplayGuard/pull/1">Verified GitHub demo PR ↗</a></footer>
+</body>
+</html>

@@ -1,0 +1,47 @@
+name: Deploy ReplayGuard portfolio
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'portfolio/**'
+      - 'dashboard/**'
+      - 'scripts/build_portfolio.py'
+      - '.github/workflows/pages.yml'
+permissions:
+  contents: read
+concurrency:
+  group: replayguard-pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Build only public static assets
+        run: python3 scripts/build_portfolio.py --output _site
+      - name: Upload static site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy public static assets
+        id: deployment
+        uses: actions/deploy-pages@v4

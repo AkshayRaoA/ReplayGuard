@@ -64,20 +64,20 @@
     if (loaded) render();
     notify([loaded ? "Imported " + loaded + " report(s)." : "", ...errors].filter(Boolean).join(" "), errors.length > 0);
   }
-  function sample() {
+  function sample(failed = true) {
     const l = {count:0, medianMs:null, p95Ms:null};
     const r = {
-      run:{id:"illustrative-run",sessionId:"illustrative-session",baselineId:"baseline-demo",candidateId:"coupon-demo",
+      run:{id:"illustrative-run",sessionId:"illustrative-session",baselineId:"baseline-demo",candidateId:failed?"coupon-demo":"clean-demo",
         parallelism:4,state:"COMPLETE",durationMs:0,total:1,successful:1,failed:0,skipped:0},
-      rules:{failAt:"HIGH",maxBlockingRequests:0},passed:false,regressedRequests:1,blockingRequests:1,
+      rules:{failAt:"HIGH",maxBlockingRequests:0},passed:!failed,regressedRequests:failed?1:0,blockingRequests:failed?1:0,
       comparisonFailures:0,baselineLatency:l,candidateLatency:l,detailsTruncated:false,
-      endpoints:[{method:"POST",path:"/cart/price",total:1,regressed:1,failed:0,skipped:0,baseline:l,candidate:l}],
-      findings:[{sequence:1,recordingId:"illustrative-recording",method:"POST",path:"/cart/price",skipReason:null,
+      endpoints:[{method:"POST",path:"/cart/price",total:1,regressed:failed?1:0,failed:0,skipped:0,baseline:l,candidate:l}],
+      findings:failed?[{sequence:1,recordingId:"illustrative-recording",method:"POST",path:"/cart/price",skipReason:null,
         assessment:{highestSeverity:"HIGH",truncated:false,comparisonFailure:false,differences:[
           {category:"VALUE_CHANGED",severity:"HIGH",path:"/total",baseline:{present:true,json:"900",truncated:false},candidate:{present:true,json:"990",truncated:false}}
-        ]}}]
+        ]}}]:[]
     };
-    add(r,"Illustrative coupon regression",null,true);
+    add(r,failed?"Illustrative coupon regression":"Illustrative clean run",null,true);
     render();
     notify("Illustrative example — import an actual report to inspect recorded results.");
   }
@@ -190,7 +190,8 @@
   window.addEventListener("dragover",e=>{if(e.dataTransfer.types.includes("Files")){e.preventDefault();$("empty").classList.add("drag");}});
   window.addEventListener("dragleave",e=>{if(!e.relatedTarget)$("empty").classList.remove("drag");});
   window.addEventListener("drop",e=>{if(e.dataTransfer.files.length){e.preventDefault();$("empty").classList.remove("drag");void importFiles(Array.from(e.dataTransfer.files));}});
-  $("sample").addEventListener("click",sample);
+  $("sample").addEventListener("click",()=>sample(true));
+  $("sample-clean").addEventListener("click",()=>sample(false));
   $("report-select").addEventListener("change",e=>{current=Number(e.target.value);render();notify("");});
   $("remove").addEventListener("click",()=>{reports.splice(current,1);current=Math.min(current,reports.length-1);render();notify("");});
   $("export").addEventListener("click",()=>{
@@ -202,5 +203,7 @@
   for (const id of ["search","severity"]) $(id).addEventListener(id==="search"?"input":"change",()=>{page=0;renderFindings();});
   $("previous").addEventListener("click",()=>{page--;renderFindings();});
   $("next").addEventListener("click",()=>{page++;renderFindings();});
+  const demo = new URLSearchParams(window.location.search).get("demo");
+  if (demo === "regression" || demo === "clean") sample(demo === "regression");
   document.querySelectorAll(".nav").forEach(a=>a.addEventListener("click",()=>{document.querySelectorAll(".nav").forEach(x=>x.classList.remove("active"));a.classList.add("active");}));
 })();

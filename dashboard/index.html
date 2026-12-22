@@ -23,7 +23,7 @@
 <main id="overview">
   <header class="top"><div><p class="eyebrow">ENGINEERING / QUALITY GATE</p><h1>Regression reports</h1><p class="subtitle">Inspect the differences between baseline and candidate API behavior.</p></div><button class="button primary" id="import-top">＋ Import JSON report</button><input type="file" id="file-input" accept=".json,application/json" multiple hidden></header>
   <div id="alert" role="status" aria-live="polite"></div>
-  <section id="empty" class="empty"><div class="empty-symbol" aria-hidden="true">⇄</div><h2>Open a regression report</h2><p>Drop a ReplayGuard <code>regression.json</code> file here or import one from the GitHub Actions report artifact.</p><button class="button primary" id="browse">Browse reports</button><button class="button secondary" id="sample">Explore illustrative example</button><p class="small muted">The example is synthetic, not a measured run.</p></section>
+  <section id="empty" class="empty"><div class="empty-symbol" aria-hidden="true">⇄</div><h2>Open a regression report</h2><p>Drop a ReplayGuard <code>regression.json</code> file here or import one from the GitHub Actions report artifact.</p><button class="button primary" id="browse">Browse reports</button><button class="button secondary" id="sample">Explore illustrative example</button><button class="button secondary" id="sample-clean">Explore clean example</button><p class="small muted">Examples are illustrative, not measured runs.</p></section>
   <div id="report" hidden>
     <section class="report-head panel">
       <div><label for="report-select" class="small muted">OPEN REPORT</label><select id="report-select"></select></div>

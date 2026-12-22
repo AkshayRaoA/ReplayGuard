@@ -2,6 +2,10 @@
 
 **Automated API regression detection and traffic replay engine**
 
+[Interactive portfolio demo](https://akshayraoa.github.io/ReplayGuard/) · [Verified pricing regression pull request](https://github.com/AkshayRaoA/ReplayGuard/pull/1) · [Deployment guide](docs/portfolio.md)
+
+The demo URL is the GitHub Pages project-site address after deployment is enabled; the static dashboard also works offline.
+
 ReplayGuard helps developers find unintended API behavior changes before merging a pull request. It captures authorized synthetic API traffic, replays identical eligible requests against baseline and candidate builds with isolated PostgreSQL databases, and reports exact response differences and a configurable CI gate.
 
 For example, a pricing change turns a ₹1,000 order with a 10% coupon from ₹900 into ₹990. Both responses may still return HTTP 200. ReplayGuard identifies the affected JSON path and fails the regression gate.
@@ -36,6 +40,14 @@ ReplayGuard also detected the independent 700 ms latency mutation and produced n
 Each pair includes one baseline and one candidate request, so the final measured workload corresponds to 328.62 upstream requests/s. Capture throughput reached 125.85 requests/s at eight capture workers. The median paired proxy overhead was 19.556 ms over 60 matched local samples.
 
 These are measured scenario-level results on one Windows laptop with 16 logical CPUs and Docker allocated approximately 7.6 GiB of memory. They are not estimates of production capacity or universal detection accuracy. See [full evaluation results](docs/evaluation-results.md) for case labels, timing distributions, environment and memory snapshot, and [methodology](docs/evaluation.md) for the reproducible workload.
+
+## Extended integration, security and load evaluation
+
+The engine also supports a separately implemented Python library API through an explicit GET-only route allowlist. An independent availability change (4 → 0 copies) was detected, while equivalent targets passed. Optional control-plane key authentication and targeted redaction, forwarding and replay safety checks were verified in a disposable synthetic stack.
+
+In a separate Stage 11 benchmark, all eight trials of 1,000 replay pairs passed (8,000/8,000 successful pairs, 16,000 upstream HTTP exchanges, zero failed or skipped benchmark pairs). Median wall-clock replay throughput reached 302.94 pairs/s at 16 workers, 2.34× the one-worker median; maximum observed single-trial throughput was 320.832 pairs/s at eight workers. These figures are from a single laptop and a synthetic Python API, not a production capacity estimate or a directly comparable shop benchmark.
+
+See [measured Stage 11 results](docs/stage11-results.md), [independent API integration](docs/external-api.md), and [security and load methodology](docs/hardening.md).
 
 ## Architecture
 
@@ -91,7 +103,19 @@ Output is saved under the ignored report/benchmark directories; the evaluation s
 
 The runner exits with 0 for a passing complete gate, 1 for a completed failing gate, and 2 for an execution/configuration error. It compares statuses, JSON values and types, absent versus null fields, nested arrays, tolerances and timing. Rules can ignore specific JSON pointers or select unordered arrays. Unsafe, redacted or state-changing requests are ineligible for replay.
 
-On a pull request targeting main, the workflow checks out and builds the exact base and head revisions. Reports are uploaded as artifacts and the regression job fails at the configured threshold. The hosted workflow is ready for verification after the repository is published.
+On a pull request targeting main, the workflow checks out and builds the exact base and head revisions. Reports are uploaded as artifacts and the regression job fails at the configured threshold. The hosted clean workflow passed and the deliberately mutated pricing pull request failed the regression gate with one blocking request; the automatic bot summary was posted. [See the demonstration PR](https://github.com/AkshayRaoA/ReplayGuard/pull/1).
+
+## Interactive report dashboard
+
+Open `dashboard/index.html` in a browser, then import a generated `regression.json` report. The dashboard supports clean and failed illustrative examples, configurable severity filtering, endpoint inspection, latency charts and exact baseline/candidate previews. Reports remain in browser memory.
+
+The public static portfolio can be built with:
+
+```powershell
+python .\scripts\build_portfolio.py --output "reports/portfolio-$([Guid]::NewGuid().ToString('N'))"
+```
+
+See [dashboard documentation](docs/dashboard.md) and [public deployment guide](docs/portfolio.md).
 
 ## Repository guide
 
@@ -103,6 +127,9 @@ On a pull request targeting main, the workflow checks out and builds the exact b
 | [scripts](scripts/) | Runner, verification, evaluation and build automation |
 | [compose.yaml](compose.yaml) | Isolated local runtime |
 | [.github/workflows](.github/workflows/) | CI regression workflow |
+| [integrations/library-api](integrations/library-api/) | Independent synthetic Python API |
+| [dashboard](dashboard/) | Local-first JSON report explorer |
+| [portfolio](portfolio/) | Public static portfolio source |
 | [docs](docs/) | Architecture, API, metrics, demo and development notes |
 
 ## Documentation
