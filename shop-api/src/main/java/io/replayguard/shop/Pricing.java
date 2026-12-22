@@ -17,7 +17,7 @@ public final class Pricing {
         BigDecimal tax = subtotal;
         for (Line line : lines) {
             BigDecimal gross = line.unitPrice().multiply(BigDecimal.valueOf(line.quantity()));
-            BigDecimal saving = percentOf(gross, BigDecimal.valueOf(discountPercent));
+            BigDecimal saving = percentOf(gross, BigDecimal.valueOf(discountPercent / 10));
             subtotal = subtotal.add(gross);
             discount = discount.add(saving);
             tax = tax.add(percentOf(gross.subtract(saving), line.taxPercent()));
