@@ -105,6 +105,13 @@ class ReplayShopTest {
             assertEquals(2, expect(engine, "GET", "/replays/" + run + "/results?limit=2", null, null, 200).size());
             assertEquals(5, expect(engine, "GET", "/replays/" + run, null, null, 200).get("total").intValue());
 
+            // Ignore incidental local startup timing for functional report assertions.
+            String rules = "{\"latencyMinIncreaseMs\":60000}";
+            var cleanReport = expect(engine, "POST", "/replays/" + run + "/report", null, rules, 200);
+            assertTrue(cleanReport.get("passed").booleanValue());
+            assertEquals(0, cleanReport.get("regressedRequests").longValue());
+            assertEquals(5, cleanReport.get("baselineLatency").get("count").longValue());
+
             var concurrent = expect(engine, "POST", "/replays", null, start(session, 4), 201);
             var concurrentRows = store.list(UUID.fromString(concurrent.get("id").stringValue()), 0, 100);
             assertEquals(rows.stream().map(ReplayStore.Pair::recordingId).toList(),
@@ -117,6 +124,24 @@ class ReplayShopTest {
             var changedRows = store.list(UUID.fromString(changed.get("id").stringValue()), 0, 100);
             total("900", changedRows.get(1).baseline().body());
             total("1800", changedRows.get(1).candidate().body());
+            UUID changedRun = UUID.fromString(changed.get("id").stringValue());
+            var report = app.getBean(ReportService.class).generate(changedRun,
+                    new ComparisonRules(null, null, null, 60000L, null, null, null));
+            assertFalse(report.passed());
+            assertEquals(2, report.regressedRequests());
+            var difference = report.findings().stream().filter(f -> f.path().equals("/cart/price"))
+                    .flatMap(f -> f.assessment().differences().stream()).filter(d -> d.path().equals("/total"))
+                    .findFirst().orElseThrow();
+            assertEquals(0, new BigDecimal("900").compareTo(new BigDecimal(difference.baseline().json())));
+            assertEquals(0, new BigDecimal("1800").compareTo(new BigDecimal(difference.candidate().json())));
+            var markdown = send(engine, "POST", "/replays/" + changedRun + "/report/markdown", null, rules);
+            assertEquals(200, markdown.statusCode());
+            assertTrue(markdown.headers().firstValue("Content-Type").orElse("").startsWith("text/markdown"));
+            assertTrue(markdown.body().contains("Gate: FAIL"));
+            assertTrue(markdown.body().contains("/total"));
+            assertTrue(app.getBean(ReportService.class).generate(changedRun,
+                    new ComparisonRules(null, null, null, 60000L, null, null, 2)).passed());
+
 
             UUID unsafe = session(engine);
             expect(engine, "POST", "/proxy/carts", unsafe, null, 201);
@@ -125,6 +150,9 @@ class ReplayShopTest {
             var skipped = expect(engine, "POST", "/replays", null, start(unsafe, 2), 201);
             assertEquals(2, skipped.get("skipped").intValue());
             assertEquals(0, skipped.get("successful").intValue());
+            assertFalse(expect(engine, "POST", "/replays/" + skipped.get("id").stringValue() + "/report",
+                    null, rules, 200).get("passed").booleanValue());
+
             assertTrue(store.list(UUID.fromString(skipped.get("id").stringValue()), 0, 100)
                     .stream().allMatch(row -> row.baseline() == null && row.candidate() == null));
             assertEquals(10, expect(baseline, "GET", "/products/BOOK", null, null, 200).get("stock").intValue());

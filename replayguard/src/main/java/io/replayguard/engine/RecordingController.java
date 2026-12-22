@@ -36,7 +36,8 @@ public class RecordingController {
         this.maxRequestBytes = maxRequestBytes;
         sanitizer = new TrafficSanitizer(JsonMapper.builder()
                 .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-                .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY).build(), fields);
+                .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+                .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build(), fields);
         upstream = new UpstreamClient(origin, connectMs, timeoutMs, responseLimit, bearer);
     }
 

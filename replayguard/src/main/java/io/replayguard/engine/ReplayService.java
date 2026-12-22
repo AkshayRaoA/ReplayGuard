@@ -36,7 +36,8 @@ public class ReplayService {
     private final int maxRequestBytes;
     private final JsonMapper json = JsonMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-            .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY).build();
+            .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+                .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
     private final TrafficSanitizer sanitizer;
     private final ReentrantLock runLock = new ReentrantLock();
 
