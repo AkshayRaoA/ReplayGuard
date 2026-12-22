@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="ReplayGuard regression report explorer. Inspect recorded API regression reports locally.">
+<title>ReplayGuard | Report explorer</title>
+<link rel="stylesheet" href="styles.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+  <div class="brand"><div class="brand-mark" aria-hidden="true">RG</div><div><strong>ReplayGuard</strong><span>API regression explorer</span></div></div>
+  <div class="nav-title">WORKSPACE</div>
+  <nav aria-label="Dashboard sections">
+    <a class="nav active" href="#overview">Overview</a>
+    <a class="nav" href="#endpoints">Endpoints</a>
+    <a class="nav" href="#findings">Findings</a>
+  </nav>
+  <div class="sidebar-bottom"><span class="dot"></span> Local report viewer<p>Reports stay on this device.</p><a href="https://github.com/AkshayRaoA/ReplayGuard" target="_blank" rel="noopener noreferrer">View repository ↗</a></div>
+</aside>
+<main id="overview">
+  <header class="top"><div><p class="eyebrow">ENGINEERING / QUALITY GATE</p><h1>Regression reports</h1><p class="subtitle">Inspect the differences between baseline and candidate API behavior.</p></div><button class="button primary" id="import-top">＋ Import JSON report</button><input type="file" id="file-input" accept=".json,application/json" multiple hidden></header>
+  <div id="alert" role="status" aria-live="polite"></div>
+  <section id="empty" class="empty"><div class="empty-symbol" aria-hidden="true">⇄</div><h2>Open a regression report</h2><p>Drop a ReplayGuard <code>regression.json</code> file here or import one from the GitHub Actions report artifact.</p><button class="button primary" id="browse">Browse reports</button><button class="button secondary" id="sample">Explore illustrative example</button><p class="small muted">The example is synthetic, not a measured run.</p></section>
+  <div id="report" hidden>
+    <section class="report-head panel">
+      <div><label for="report-select" class="small muted">OPEN REPORT</label><select id="report-select"></select></div>
+      <div class="report-actions"><button class="button secondary" id="export">Save original JSON</button><button class="button secondary" id="remove">Close report</button></div>
+      <div id="provenance" class="provenance"></div>
+    </section>
+    <section class="hero panel"><div><div id="gate" class="status"></div><h2 id="verdict"></h2><p id="summary" class="muted"></p></div><div class="revision"><div><span>BASELINE</span><code id="baseline"></code></div><div class="arrow">→</div><div><span>CANDIDATE</span><code id="candidate"></code></div></div></section>
+    <div class="metrics" id="metrics"></div>
+    <div class="overview-grid"><section class="panel"><div class="section-head"><div><h2>Replay outcomes</h2><p>Execution results, not gate verdict</p></div></div><div class="stacked" id="outcomes" role="img"></div><div id="outcome-key" class="legend"></div></section>
+      <section class="panel"><div class="section-head"><div><h2>Response latency</h2><p>Median and p95 · valid paired exchanges</p></div></div><div id="latency"></div></section></div>
+    <section id="endpoints" class="panel"><div class="section-head"><div><h2>Endpoint breakdown</h2><p>Captured requests grouped by HTTP method and route</p></div><label class="checkbox"><input type="checkbox" id="affected-only"> Affected only</label></div><div class="table-wrap"><table><thead><tr><th>Endpoint</th><th>Requests</th><th>Affected</th><th>Failed</th><th>Skipped</th><th>Baseline p95</th><th>Candidate p95</th></tr></thead><tbody id="endpoint-body"></tbody></table></div></section>
+    <section id="findings" class="panel"><div class="section-head"><div><h2>Regression findings</h2><p id="findings-summary"></p></div></div><div class="filters"><label>Search<input id="search" type="search" placeholder="Endpoint, JSON path or category"></label><label>Severity<select id="severity"><option value="ALL">All severities</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option><option value="SKIPPED">Skipped</option></select></label></div><div id="truncated" class="warning" hidden>Report details were truncated by the engine. Aggregate counts still cover the evaluated run; displayed differences may be incomplete.</div><div id="finding-list"></div><div class="pagination"><button id="previous" class="button secondary">Previous</button><span id="page-info"></span><button id="next" class="button secondary">Next</button></div></section>
+    <section class="panel"><details><summary>Comparison rules and run metadata</summary><pre id="metadata"></pre></details></section>
+  </div>
+  <footer>ReplayGuard · Local-first regression report explorer</footer>
+</main>
+</div>
+</body></html>
