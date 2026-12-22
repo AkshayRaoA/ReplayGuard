@@ -1,0 +1,83 @@
+x-shop-db: &shop-db
+  image: postgres:17-alpine
+  environment:
+    POSTGRES_USER: shop
+    POSTGRES_DB: shop
+    POSTGRES_PASSWORD: ${SHOP_DB_PASSWORD:?Set a local test password}
+  tmpfs:
+    - /var/lib/postgresql/data
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U shop -d shop"]
+    interval: 2s
+    timeout: 3s
+    retries: 30
+
+x-shop: &shop
+  image: maven:3.9.11-eclipse-temurin-21
+  working_dir: /work
+  volumes:
+    - ./shop-api/target:/work:ro
+  command: ["java", "-Xmx256m", "-jar", "shop-api-0.1.0-SNAPSHOT.jar"]
+  environment: &shop-env
+    SHOP_DB_USER: shop
+    SHOP_DB_PASSWORD: ${SHOP_DB_PASSWORD:?Set a local test password}
+
+services:
+  baseline-db:
+    <<: *shop-db
+  candidate-db:
+    <<: *shop-db
+  rg-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: replayguard
+      POSTGRES_DB: replayguard
+      POSTGRES_PASSWORD: ${RG_DB_PASSWORD:?Set a local test password}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U replayguard -d replayguard"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  baseline:
+    <<: *shop
+    environment:
+      <<: *shop-env
+      SHOP_DB_URL: jdbc:postgresql://baseline-db:5432/shop
+  candidate:
+    <<: *shop
+    environment:
+      <<: *shop-env
+      SHOP_DB_URL: jdbc:postgresql://candidate-db:5432/shop
+
+  build-shop:
+    image: maven:3.9.11-eclipse-temurin-21
+    working_dir: /work
+    volumes:
+      - .:/work
+      - maven-cache:/root/.m2
+    command: ["mvn", "--batch-mode", "-pl", "shop-api", "-am", "-DskipTests", "package"]
+
+  verify:
+    image: maven:3.9.11-eclipse-temurin-21
+    working_dir: /work
+    volumes:
+      - .:/work
+      - maven-cache:/root/.m2
+    environment:
+      RG_DB_URL: jdbc:postgresql://rg-db:5432/replayguard
+      RG_DB_USER: replayguard
+      RG_DB_PASSWORD: ${RG_DB_PASSWORD:?Set a local test password}
+      RG_UPSTREAM: http://baseline:8080
+      RG_BASELINE: http://baseline:8080
+      RG_CANDIDATE: http://candidate:8080
+      RG_STAGE4_TEST_DB: "true"
+      RG_STAGE3_TEST_DB: "true"
+    command: ["mvn", "--batch-mode", "-pl", "replayguard", "-am", "clean", "verify"]
+
+volumes:
+  maven-cache:
+    external: true
+    name: replayguard-maven-cache

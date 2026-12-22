@@ -60,6 +60,12 @@ public class RecordingController {
         return store.list(id, after, limit);
     }
 
+    @PostMapping("/recordings/sessions/{id}/seal")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void seal(@PathVariable UUID id) {
+        store.seal(id);
+    }
+
     @RequestMapping("/proxy/**")
     public ResponseEntity<byte[]> forward(@RequestHeader("X-Recording-Session") UUID session,
                                             HttpServletRequest request) throws IOException {
@@ -69,8 +75,6 @@ public class RecordingController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Route is not in the capture allowlist");
         }
         store.requireSession(session);
-        long sequence = store.reserveSequence();
-        UUID id = UUID.randomUUID();
         byte[] body;
         if (request.getContentLengthLong() > maxRequestBytes) {
             throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
@@ -93,31 +97,39 @@ public class RecordingController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid JSON or query");
         }
 
+        long sequence = store.begin(session);
+        UUID id = UUID.randomUUID();
         UpstreamClient.Result result;
+        boolean completed = false;
         try {
-            result = upstream.send(method, path, rawQuery, body, TrafficSanitizer.isJson(request.getContentType()));
-        } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid destination");
-        }
-        String failure = result.failure();
-        String responseBody = null;
-        if (failure == null && result.body().length > 0) {
-            if (!TrafficSanitizer.isJson(result.contentType())) {
-                failure = "NON_JSON_RESPONSE";
-            } else {
-                try {
-                    responseBody = sanitizer.body(result.body()).json();
-                } catch (RuntimeException e) {
-                    failure = "INVALID_JSON_RESPONSE";
+            try {
+                result = upstream.send(method, path, rawQuery, body, TrafficSanitizer.isJson(request.getContentType()));
+            } catch (IllegalArgumentException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid destination");
+            }
+            String failure = result.failure();
+            String responseBody = null;
+            if (failure == null && result.body().length > 0) {
+                if (!TrafficSanitizer.isJson(result.contentType())) {
+                    failure = "NON_JSON_RESPONSE";
+                } else {
+                    try {
+                        responseBody = sanitizer.body(result.body()).json();
+                    } catch (RuntimeException e) {
+                        failure = "INVALID_JSON_RESPONSE";
+                    }
                 }
             }
+            boolean replayable = failure == null && !input.redacted() && !query.redacted()
+                    && CapturePolicy.safeToReplay(method, path);
+            store.complete(new RecordingStore.Recording(id, session, sequence, method, path, query.json(),
+                    sanitizer.headers(request.getContentType(), request.getHeader("Accept")), input.json(),
+                    result.status(), sanitizer.headers(result.contentType(), null), responseBody,
+                    result.durationMs(), failure, replayable));
+            completed = true;
+        } finally {
+            if (!completed) store.abandon(session);
         }
-        boolean replayable = failure == null && !input.redacted() && !query.redacted()
-                && CapturePolicy.safeToReplay(method, path);
-        store.save(new RecordingStore.Recording(id, session, sequence, method, path, query.json(),
-                sanitizer.headers(request.getContentType(), request.getHeader("Accept")), input.json(),
-                result.status(), sanitizer.headers(result.contentType(), null), responseBody,
-                result.durationMs(), failure, replayable));
 
         int status = result.status() == null
                 ? ("UPSTREAM_TIMEOUT".equals(result.failure()) ? 504 : 502) : result.status();

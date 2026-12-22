@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 
@@ -33,11 +34,21 @@ public class RecordingStore {
         }
     }
 
-    long reserveSequence() {
+    @Transactional
+    public long begin(UUID session) {
+        int changed = db.sql("""
+                UPDATE recording_session SET in_flight = in_flight + 1
+                WHERE id = ? AND NOT sealed AND NOT incomplete
+                """).param(session).update();
+        if (changed != 1) {
+            requireSession(session);
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Session cannot accept captures");
+        }
         return db.sql("SELECT nextval('recording_sequence')").query(Long.class).single();
     }
 
-    void save(Recording r) {
+    @Transactional
+    public void complete(Recording r) {
         db.sql("""
                 INSERT INTO traffic_recording (id, session_id, sequence, method, path, query_json,
                     request_headers, request_body, response_status, response_headers, response_body,
@@ -50,6 +61,36 @@ public class RecordingStore {
                 .param("status", r.responseStatus(), java.sql.Types.INTEGER).param("rsheaders", r.responseHeaders())
                 .param("rsbody", r.responseBody(), java.sql.Types.VARCHAR).param("duration", r.durationMs())
                 .param("failure", r.failure(), java.sql.Types.VARCHAR).param("replayable", r.replayable()).update();
+        db.sql("UPDATE recording_session SET in_flight = in_flight - 1 WHERE id = ?")
+                .param(r.sessionId()).update();
+    }
+
+    void abandon(UUID session) {
+        db.sql("UPDATE recording_session SET in_flight = in_flight - 1, incomplete = true WHERE id = ?")
+                .param(session).update();
+    }
+
+    void seal(UUID session) {
+        int changed = db.sql("""
+                UPDATE recording_session SET sealed = true
+                WHERE id = ? AND in_flight = 0 AND NOT incomplete
+                """).param(session).update();
+        if (changed != 1) {
+            requireSession(session);
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Session has unfinished or incomplete captures");
+        }
+    }
+
+    void requireSealed(UUID session) {
+        requireSession(session);
+        boolean sealed = db.sql("SELECT sealed FROM recording_session WHERE id = ?")
+                .param(session).query(Boolean.class).single();
+        if (!sealed) throw new ResponseStatusException(HttpStatus.CONFLICT, "Seal session before replay");
+    }
+
+    long count(UUID session) {
+        return db.sql("SELECT count(*) FROM traffic_recording WHERE session_id = ?")
+                .param(session).query(Long.class).single();
     }
 
     List<Recording> list(UUID session, long after, int limit) {
